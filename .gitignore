@@ -1,0 +1,7 @@
+work/
+.DS_Store
+__pycache__/
+.claude/
+content/
+build/
+.site-password.txt

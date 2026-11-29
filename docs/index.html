@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131316" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="교통규범 기말">
+<title>교통규범 기말노트</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="메뉴">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">§</span>
+      <div>
+        <div class="brand-title">교통규범이해</div>
+        <div class="brand-sub">기말고사 노트 · 문제</div>
+      </div>
+    </div>
+    <nav class="side-nav" id="sideNav"></nav>
+    <div class="side-toc" id="sideToc"></div>
+    <div class="side-foot">
+      <button class="ghost small" id="themeBtn" type="button">테마: 자동</button>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1"><div class="loading">불러오는 중…</div></main>
+  <nav class="tabbar" id="tabbar" aria-label="탭"></nav>
+</div>
+
+<div class="modal" id="imgModal" hidden>
+  <div class="modal-bar">
+    <span id="imgTitle"></span>
+    <div class="modal-actions">
+      <button type="button" class="ghost small" data-zoom="-1" aria-label="축소">－</button>
+      <button type="button" class="ghost small" data-zoom="1" aria-label="확대">＋</button>
+      <button type="button" class="ghost small" id="imgClose">닫기</button>
+    </div>
+  </div>
+  <div class="modal-scroll" id="imgScroll"><img id="imgView" alt=""></div>
+</div>
+
+<div class="sheet" id="tocSheet" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head"><strong>목차</strong><button type="button" class="ghost small" id="tocClose">닫기</button></div>
+    <div class="sheet-body" id="tocSheetBody"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
