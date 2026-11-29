@@ -134,6 +134,7 @@ async function loadData() {
   const get = getJSON;
   const [notes, cards, qs] = await Promise.all([get('notes'), get('cards'), get('questions').catch(() => ({ mcq: [], essay: [], pairs: [] }))]);
   D.notes = notes; D.cards = cards; D.qs = qs;
+  D.essayById = Object.fromEntries((qs.essay || []).map((e) => [e.id, e]));
   for (const u of notes.units) {
     D.unit[u.id] = u;
     for (const s of u.sections) {
@@ -287,7 +288,7 @@ VIEWS.notes = (parts, params) => {
         const d = x.sections.filter((s) => !s.small && s.no && ST.studied[s.id]).length;
         return `<a class="chip ${x.id === unitId ? 'on' : ''}" href="#/notes/${x.id}">${esc(x.short)}<span class="cnt">${d}/${n}</span></a>`;
       }).join('')}</div>
-      <div class="row"><input class="search grow" id="q" type="search" placeholder="이 단원에서 찾기 (예: 서행, 경찰서장)" autocomplete="off"><button class="ghost only-mobile" id="tocBtn" type="button">목차</button></div>
+      <div class="row"><input class="search grow" id="q" type="search" placeholder="이 단원에서 찾기 (예: 서행, 경찰서장)" autocomplete="off"><button class="ghost" id="ansToggle" type="button">답안 ${ST.ui.ansOpen !== false ? '접기' : '펴기'}</button><button class="ghost only-mobile" id="tocBtn" type="button">목차</button></div>
       <div class="legend"><span class="f-b">굵게</span><span class="f-u">밑줄</span><span class="f-r">빨간 글씨</span><span class="f-h">내 손밑줄</span><span class="f-s">작은 글씨</span></div>
     </div>
     <div id="secList">${u.sections.map(secHTML).join('')}</div>`;
@@ -309,15 +310,36 @@ function secHTML(s) {
   const head = `<div class="sec-head"><div class="t">${s.no ? `<div class="sec-no">${esc(s.no)}</div>` : ''}<h2 class="sec-title">${esc(s.title)}</h2>${badges ? `<div class="sec-badges">${badges}</div>` : ''}</div>${s.no ? checkBtn(s.id) : ''}</div>`;
   const pages = [...new Set(s.blocks.map((b) => b.p))];
   const foot = `<div class="sec-foot">${pages.map((p) => `<button class="ghost small" type="button" data-page="${p}" data-unit="${s.u}">원본 ${p}쪽</button>`).join('')}${!s.small && s.no ? `<a class="ghost small" style="display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:13px;color:var(--text)" href="#/blank?sec=${s.id}">이 조문 빈칸</a>` : ''}</div>`;
+  const tail = s.ans?.length ? `<div class="sec-ans"><div class="field-label">📝 이 조문 서술형 대비</div>${ansHTML(s.ans, true)}</div>` : '';
   if (s.small) {
-    const keep = s.blocks.filter((b) => b.k === 'n' || (b.k === 'p' && runsText(b.r).trim().startsWith('※')) || b.k === 't');
+    const keep = s.blocks.filter((b) => b.k === 'n' || b.ans || (b.k === 'p' && runsText(b.r).trim().startsWith('※')) || b.k === 't');
     const rest = s.blocks.filter((b) => !keep.includes(b));
     return `<article class="card sec small-sec ${ST.studied[s.id] ? 'done' : ''}" id="sec-${s.id}">${head}
-      ${keep.length ? `<div class="law">${keep.map((b) => blockHTML(b, s)).join('')}</div>` : ''}
+      ${keep.length ? `<div class="law">${keep.map((b) => blockWithAns(b, s)).join('')}</div>` : ''}
       <details><summary>본문 펼치기 (작은 글씨 — 제목만 보면 됨)</summary><div class="law">${rest.map((b) => blockHTML(b, s)).join('')}</div></details>
-      ${foot}</article>`;
+      ${tail}${foot}</article>`;
   }
-  return `<article class="card sec ${ST.studied[s.id] ? 'done' : ''}" id="sec-${s.id}">${head}<div class="law">${s.blocks.map((b) => blockHTML(b, s)).join('')}</div>${foot}</article>`;
+  return `<article class="card sec ${ST.studied[s.id] ? 'done' : ''}" id="sec-${s.id}">${head}<div class="law">${s.blocks.map((b) => blockWithAns(b, s)).join('')}</div>${tail}${foot}</article>`;
+}
+/* 토론 질문·메모 아래에 붙는 서술형 대비 답안 */
+function ansHTML(ids, showQ) {
+  const open = ST.ui.ansOpen !== false ? ' open' : '';
+  return ids.map((id) => {
+    const e = D.essayById[id];
+    if (!e) return '';
+    return `<details class="ans"${open}><summary>📝 서술형 대비 답안</summary>
+      ${showQ ? `<div class="ans-q">Q. ${esc(e.q)}</div>` : ''}
+      ${e.prof ? `<div class="ans-prof"><span class="lbl">✍️ 내 필기 · 교수님 견해</span>${esc(e.prof)}</div>` : ''}
+      <div class="model-text">${esc(e.model)}</div>
+      ${e.points?.length ? `<div class="ans-pts"><span class="lbl">꼭 넣을 키워드</span>${e.points.map((p) => `<span class="kw">${esc(p)}</span>`).join('')}</div>` : ''}
+    </details>`;
+  }).join('');
+}
+function blockWithAns(b, s) {
+  const html = blockHTML(b, s);
+  if (!b.ans?.length) return html;
+  const isCallout = b.k === 'p' && runsText(b.r).trim().startsWith('※') && runsText(b.r).includes('?');
+  return html + ansHTML(b.ans, !isCallout);
 }
 function bindNotes(root) {
   root.addEventListener('click', (e) => {
@@ -342,6 +364,11 @@ function bindNotes(root) {
     $$('.sec', root).forEach((el) => { el.hidden = !!v && !D.secText[el.id.slice(4)].includes(v); });
   });
   $('#tocBtn', root)?.addEventListener('click', openToc);
+  $('#ansToggle', root)?.addEventListener('click', (e) => {
+    ST.ui.ansOpen = ST.ui.ansOpen === false; save();
+    $$('details.ans', root).forEach((d) => { d.open = ST.ui.ansOpen; });
+    e.currentTarget.textContent = ST.ui.ansOpen ? '답안 접기' : '답안 펴기';
+  });
 }
 
 /* ---------------- 빈칸 ---------------- */

@@ -310,7 +310,75 @@ WARNINGS = [
 ]
 
 
-def slim_notes(notes):
+def _grams(t):
+    t = re.sub(r'[^가-힣A-Za-z0-9]', '', t)
+    return {t[i:i + 2] for i in range(len(t) - 1)}
+
+
+def _sim(a, b):
+    A, B = _grams(a), _grams(b)
+    return len(A & B) / max(1, min(len(A), len(B)))
+
+
+def attach_essays(notes, essays):
+    """서술형 답안을 노트 위치에 붙인다.
+    1) ※ 토론 질문 문단 ↔ 서술형 (같은 단원 ±3조, 글자 2-gram 유사도)
+    2) 남은 서술형 → 본문 속 '(※…)' 메모가 비슷한 문단 (±1조)
+    3) 그래도 남으면 → 해당 조문 맨 끝"""
+    order, callouts, inline = {}, [], []
+    for u in notes['units']:
+        for si, s in enumerate(u['sections']):
+            order[s['id']] = (u['id'], si)
+            for bi, b in enumerate(s['blocks']):
+                if b['k'] != 'p':
+                    continue
+                t = text_of(b['runs']).strip()
+                if t.startswith('※') and '?' in t:
+                    callouts.append((u['id'], si, s['id'], bi, t))
+                elif '※' in t:
+                    inline.append((u['id'], si, s['id'], bi, t))
+    pairs = []
+    for e in essays:
+        eu, ei = order[e['sec']]
+        for (u, si, sid, bi, t) in callouts:
+            if u == eu and abs(si - ei) <= 3:
+                pairs.append((_sim(t, e['q'] + ' ' + e.get('prof', '')), e['id'], (sid, bi)))
+    pairs.sort(reverse=True)
+    block_ans, sec_ans, used, taken = {}, {}, set(), set()
+    for sc, eid, bk in pairs:
+        if sc < 0.35 or eid in used or bk in taken:
+            continue
+        used.add(eid)
+        taken.add(bk)
+        block_ans.setdefault(bk, []).append(eid)
+    n_call = len(used)
+    n_inline = 0
+    for e in essays:
+        if e['id'] in used:
+            continue
+        eu, ei = order[e['sec']]
+        best = None
+        for (u, si, sid, bi, t) in inline:
+            if u != eu or abs(si - ei) > 1:
+                continue
+            for part in re.findall(r'※[^)]*', t):
+                if len(_grams(part)) < 6:
+                    continue
+                sc = _sim(part, e['q'] + ' ' + e.get('prof', ''))
+                if sc >= 0.45 and (best is None or sc > best[0]):
+                    best = (sc, (sid, bi))
+        if best:
+            block_ans.setdefault(best[1], []).append(e['id'])
+            n_inline += 1
+        else:
+            sec_ans.setdefault(e['sec'], []).append(e['id'])
+        used.add(e['id'])
+    print(f"서술형 답안 위치: 토론 질문 아래 {n_call}, 본문 메모 아래 {n_inline}, 조문 끝 {sum(len(v) for v in sec_ans.values())}")
+    return block_ans, sec_ans
+
+
+def slim_notes(notes, essays=()):
+    block_ans, sec_ans = attach_essays(notes, list(essays)) if essays else ({}, {})
     out = dict(units=[])
     for u in notes['units']:
         uu = dict(id=u['id'], name=u['name'], short=u['short'], pages=u['pages'], sections=[])
@@ -319,9 +387,11 @@ def slim_notes(notes):
             for (wu, wno, wp, wt) in WARNINGS:
                 if wu == u['id'] and wno == s['no']:
                     ss['blocks'].append(dict(k='w', p=wp, t=wt))
-            for b in s['blocks']:
+            for bi, b in enumerate(s['blocks']):
                 if b['k'] == 'p':
                     bb = dict(k='p', p=b['page'], r=b['runs'])
+                    if (s['id'], bi) in block_ans:
+                        bb['ans'] = block_ans[(s['id'], bi)]
                     if b['small']:
                         bb['sm'] = 1
                     if b.get('quote'):
@@ -341,6 +411,8 @@ def slim_notes(notes):
                                              txt=' / '.join(text_of(c) for row in b['rows'] for c in row if c)[:600]))
                 elif b['k'] == 'note':
                     ss['blocks'].append(dict(k='n', p=b['page'], t=b['text'], d=1 if b.get('drawing') else 0))
+            if sec_ans.get(s['id']):
+                ss['ans'] = sec_ans[s['id']]
             uu['sections'].append(ss)
         out['units'].append(uu)
     return out
@@ -400,8 +472,8 @@ def build_questions(notes):
 def main():
     notes = json.load(open(os.path.join(CONTENT, 'notes.json'), encoding='utf-8'))
     cards = build_cards(notes)
-    slim = slim_notes(notes)
     qs = build_questions(notes)
+    slim = slim_notes(notes, qs['essay'])
     dump = lambda o, n: json.dump(o, open(os.path.join(OUT, n), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     dump(slim, 'notes.json')
     dump(cards, 'cards.json')

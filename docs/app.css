@@ -344,3 +344,18 @@ textarea.answer {
 .lock form { margin-top: 18px; text-align: left; }
 
 .locked main { margin-left: auto !important; margin-right: auto !important; }
+
+/* ---------- 서술형 대비 답안 (노트 안) ---------- */
+.ans {
+  margin: 4px 0 14px; border: 1px solid var(--q-line); border-left: 4px solid var(--violet);
+  border-radius: 12px; background: var(--surface); padding: 10px 12px; font-size: 15px; line-height: 1.75;
+}
+.ans summary { cursor: pointer; font-weight: 800; font-size: 13px; color: var(--violet); list-style-position: inside; }
+.ans .ans-q { font-weight: 700; margin: 8px 0 4px; line-height: 1.6; }
+.ans .ans-prof { margin: 8px 0; font-size: 14px; background: var(--note-bg); border: 1px solid var(--note-line); border-radius: 10px; padding: 6px 10px; white-space: pre-line; }
+.ans .ans-prof .lbl, .ans .ans-pts .lbl { display: block; font-size: 12px; font-weight: 800; color: var(--muted); margin-bottom: 2px; }
+.ans .model-text { margin-top: 6px; font-size: 15px; }
+.ans .ans-pts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ans .ans-pts .lbl { width: 100%; margin: 0; }
+.ans .kw { background: var(--q-bg); color: var(--text); border-radius: 8px; padding: 1px 8px; font-size: 13.5px; }
+.sec-ans { margin-top: 12px; }
